@@ -1,0 +1,42 @@
+{
+  "archived": {
+    "total": 317,
+    "postings_with_explicit_ai": 7,
+    "postings_with_either": 29,
+    "explicit_hits_total": 11,
+    "automation_hits_total": 52,
+    "explicit_term_counts": {
+      "machine learning": 6,
+      "artificial intelligence": 1,
+      "\\bai\\b": 4
+    },
+    "automation_term_counts": {
+      "automation": 34,
+      "automated": 13,
+      "\\brpa\\b": 5
+    }
+  },
+  "current": {
+    "total": 278,
+    "postings_with_explicit_ai": 15,
+    "postings_with_either": 27,
+    "explicit_hits_total": 75,
+    "automation_hits_total": 30,
+    "explicit_term_counts": {
+      "\\bai\\b": 46,
+      "ai tools": 9,
+      "artificial intelligence": 2,
+      "chatgpt": 3,
+      "\\bprompting\\b": 1,
+      "\\bllm\\b": 1,
+      "machine learning": 10,
+      "large language model": 1,
+      "\\bprompt engineering\\b": 1,
+      "ai-powered": 1
+    },
+    "automation_term_counts": {
+      "automation": 20,
+      "automated": 10
+    }
+  }
+}
