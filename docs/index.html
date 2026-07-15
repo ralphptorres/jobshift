@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobshift: is AI language showing up in PH job ads yet?</title>
+<meta name="description" content="A pre- vs post-ChatGPT scrape of general Philippine job postings, cross-checked against PSA employment data.">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #fcfcfb;
+    --surface-1: #f4f3f0;
+    --text-primary: #16150f;
+    --text-secondary: #52514e;
+    --text-muted: #6b6960;
+    --border: #e3e1da;
+    --series-after: #eb6834;
+    --accent: #eb6834;
+    --link: #b8481f;
+    --diff-del-bg: #fbe2da;
+    --diff-del-text: #8a2e10;
+    --diff-del-border: #e8b6a2;
+    --diff-ins-bg: #e1f0e5;
+    --diff-ins-text: #1e5c34;
+    --diff-ins-border: #a8d3b4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --surface-0: #16150f;
+      --surface-1: #201f19;
+      --text-primary: #fbfaf7;
+      --text-secondary: #c3c2b7;
+      --text-muted: #a3a196;
+      --border: #35332b;
+      --series-after: #d95926;
+      --link: #e97a4f;
+      --diff-del-bg: #3a231b;
+      --diff-del-text: #f0a68a;
+      --diff-del-border: #5c3a2a;
+      --diff-ins-bg: #1c3324;
+      --diff-ins-text: #8fd4a5;
+      --diff-ins-border: #2f5a3f;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-0: #16150f;
+    --surface-1: #201f19;
+    --text-primary: #fbfaf7;
+    --text-secondary: #c3c2b7;
+    --text-muted: #a3a196;
+    --border: #35332b;
+    --series-after: #d95926;
+    --link: #e97a4f;
+    --diff-del-bg: #3a231b;
+    --diff-del-text: #f0a68a;
+    --diff-del-border: #5c3a2a;
+    --diff-ins-bg: #1c3324;
+    --diff-ins-text: #8fd4a5;
+    --diff-ins-border: #2f5a3f;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--surface-0);
+    color: var(--text-primary);
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 6rem;
+  }
+  header.hero {
+    margin-bottom: 3rem;
+  }
+  .kicker {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.9rem;
+  }
+  h1 {
+    font-size: clamp(1.7rem, 4.2vw, 2.5rem);
+    line-height: 1.2;
+    margin: 0 0 0.6rem;
+    font-weight: 600;
+  }
+  .sub {
+    color: var(--text-secondary);
+    font-size: 1.05rem;
+    max-width: 46ch;
+  }
+  .byline {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 1.2rem;
+  }
+  .byline a { color: inherit; }
+
+  .stat-row {
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 2rem 0 3rem;
+  }
+  .stat {
+    flex: 1;
+    background: var(--surface-1);
+    padding: 1.1rem 1.2rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .stat .n {
+    font-size: 1.9rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  /* only the single headline finding (the significant current-era figure)
+     carries the accent color, matching the bar chart's solid-orange =
+     explicit-AI encoding; everything else stays neutral ink */
+  .stat .n.after { color: var(--series-after); }
+  .stat .l {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.15rem;
+  }
+
+  section { margin-bottom: 3.2rem; }
+  h2 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.3rem;
+  }
+  p { margin: 0 0 1rem; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: 0.88rem; color: var(--text-muted); }
+
+  .chart-card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.4rem 1.4rem 1rem;
+    margin-bottom: 1.2rem;
+    overflow-x: auto;
+  }
+  .chart-title {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.9rem;
+  }
+  /* SVG text scales with the viewBox, so below this width labels become
+     illegible; scroll horizontally instead of shrinking past that point. */
+  svg { display: block; width: 100%; min-width: 480px; height: auto; overflow: visible; }
+  .axis-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 10px;
+    fill: var(--text-muted);
+  }
+  .bar-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--text-primary);
+  }
+  .legend {
+    display: flex;
+    gap: 1.2rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-top: 0.6rem;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot-outline { background: none; border: 1.5px solid; box-sizing: border-box; }
+  .axis-note {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 0.3rem;
+  }
+
+  .section-head-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.3rem;
+  }
+  .shuffle-btn {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.4rem 0.7rem;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface-1);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .shuffle-btn:hover { border-color: var(--link); }
+
+  .example-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.8rem;
+  }
+
+  .diff-card, .ref-card {
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 1.1rem 1.2rem 1.2rem;
+    background: var(--surface-1);
+    font-size: 0.86rem;
+  }
+  .diff-card { margin-bottom: 1rem; }
+  .diff-legend {
+    display: flex;
+    gap: 1.2rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    margin: 0.6rem 0 0.9rem;
+  }
+  .diff-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .swatch { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+  .swatch-del { background: var(--diff-del-bg); border: 1px solid var(--diff-del-border); }
+  .swatch-ins { background: var(--diff-ins-bg); border: 1px solid var(--diff-ins-border); }
+
+  .diff-block {
+    font-size: 0.86rem;
+    line-height: 1.6;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .diff-line {
+    padding: 0.15rem 0.6rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .diff-marker { color: var(--text-muted); user-select: none; }
+  .diff-line-eq { color: var(--text-secondary); }
+  .diff-line-del {
+    background: var(--diff-del-bg);
+    color: var(--diff-del-text);
+  }
+  .diff-line-del .diff-marker { color: var(--diff-del-text); }
+  .diff-line-ins {
+    background: var(--diff-ins-bg);
+    color: var(--diff-ins-text);
+  }
+  .diff-line-ins .diff-marker { color: var(--diff-ins-text); }
+  .diff-line-title {
+    font-weight: 700;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .diff-line-heading {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding-top: 0.7rem;
+  }
+  .diff-arrow { color: var(--text-muted); margin: 0 0.3rem; }
+  .diff-arrow-title { color: var(--text-muted); font-weight: 400; }
+
+  .ref-wrap { margin-bottom: 1rem; max-width: 640px; }
+  .ref-note {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-style: italic;
+    margin-bottom: 0.6rem;
+  }
+
+  .jd-era {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.3rem;
+  }
+  .jd-title {
+    font-weight: 700;
+    margin-bottom: 0.1rem;
+  }
+  .jd-company { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.7rem; }
+  .ref-card h4, .diff-card h4 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin: 0.7rem 0 0.3rem;
+  }
+  .ref-card ul { margin: 0; padding-left: 1.1rem; }
+  .ref-card li { margin-bottom: 0.3rem; }
+  .badge {
+    display: inline-block;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.65rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    background: var(--link);
+    color: #fff;
+    margin-left: 0.4rem;
+  }
+
+  .takeaway {
+    border-left: 3px solid var(--link);
+    padding: 0.2rem 0 0.2rem 1rem;
+    color: var(--text-secondary);
+    font-style: italic;
+  }
+
+  table.term-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.85rem;
+  }
+  table.term-table th, table.term-table td {
+    text-align: left;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  table.term-table th { color: var(--text-muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 1.5rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  footer a { color: var(--text-secondary); }
+  a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+
+  .references {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+  }
+  .references li { margin-bottom: 0.5rem; }
+
+  .h2-minor {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .diff-card-minor {
+    max-width: 640px;
+  }
+
+  .evidence-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.82rem;
+    margin-bottom: 0.8rem;
+  }
+  .toggle { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; color: var(--text-secondary); }
+  .evidence-count { color: var(--text-muted); }
+
+  .evidence-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+  }
+  table.evidence {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.82rem;
+  }
+  table.evidence th {
+    text-align: left;
+    padding: 0.5rem 0.7rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    border-bottom: 1.5px solid var(--border);
+    background: var(--surface-1);
+    position: sticky;
+    top: 0;
+  }
+  table.evidence td {
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .evidence-row { cursor: pointer; }
+  .evidence-row:hover { background: var(--surface-1); }
+  .evidence-row:hover .evidence-chevron { color: var(--link); }
+  .evidence-expand-col { width: 1.5rem; }
+  .evidence-chevron {
+    width: 1.5rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 1rem;
+    transition: transform 0.15s ease;
+  }
+  .evidence-row-open .evidence-chevron { transform: rotate(90deg); color: var(--link); }
+  .evidence-title { font-weight: 600; }
+  .evidence-company { color: var(--text-muted); font-size: 0.78rem; }
+  .evidence-detail td { background: var(--surface-1); font-style: italic; color: var(--text-secondary); }
+  .snippet { margin: 0.2rem 0; }
+
+  .era-badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .chip {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 3px;
+    margin: 0.1rem 0.2rem 0.1rem 0;
+    border: 1px solid;
+  }
+  .chip-explicit { color: var(--diff-ins-text); background: var(--diff-ins-bg); border-color: var(--diff-ins-border); }
+  .chip-automation { color: var(--text-secondary); background: var(--surface-1); border-color: var(--border); }
+
+  .cite-marker {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.82em;
+    font-weight: 700;
+    color: var(--link);
+    background: none;
+    border: none;
+    padding: 0;
+    margin-left: 0.3em;
+    cursor: pointer;
+  }
+  .cite-marker::before { content: "["; }
+  .cite-marker::after { content: "]"; }
+  .cite-marker:hover { text-decoration: underline; }
+  .cite-detail {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    background: var(--surface-1);
+    border-left: 2px solid var(--link);
+    border-radius: 0 3px 3px 0;
+    padding: 0.4rem 0.7rem;
+    margin: 0.4rem 0 0.1rem;
+  }
+  .cite-detail strong { color: var(--text-primary); }
+
+  .diff-line-changed {
+    background: var(--surface-1);
+  }
+  .diff-line-changed .diff-marker { color: var(--text-muted); }
+  .diff-word-del {
+    background: var(--diff-del-bg);
+    color: var(--diff-del-text);
+    text-decoration: line-through;
+    border-radius: 2px;
+    margin: 0 0.1em;
+  }
+  .diff-word-ins {
+    background: var(--diff-ins-bg);
+    color: var(--diff-ins-text);
+    border-radius: 2px;
+    margin: 0 0.1em;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="kicker">Small data story · General PH job market</div>
+    <h1>Is AI language showing up in PH job ads yet?</h1>
+    <p class="sub">A general Philippine job postings scrape, pre- vs post-ChatGPT, cross-checked against PSA employment data.</p>
+    <div class="byline">By Ralph Torres · Jul 16, 2026 · <a href="writeup.pdf">read the full writeup (PDF)</a> · <a href="https://github.com/ralphptorres/jobshift">code &amp; data</a></div>
+  </header>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="n">2%</div>
+      <div class="l">postings mentioning explicit AI terms, Oct 2021&ndash;Sep 2022 (7/317)</div>
+    </div>
+    <div class="stat">
+      <div class="n after">5%</div>
+      <div class="l">postings mentioning explicit AI terms, Jul 2026 (15/278, p=0.0495)</div>
+    </div>
+    <div class="stat">
+      <div class="n">6.9M</div>
+      <div class="l">PSA: employed in the sampled sectors, 2025, still growing</div>
+    </div>
+  </div>
+
+  <section>
+    <h2>The shift in postings (small, but real)</h2>
+    <p>595 Philippine job postings were scraped from Kalibrr across thirty-one general sectors: marketing, retail, logistics, HR, healthcare, education, real estate, IT, finance, e-commerce, media, and others. 317 are archived (combining Wayback Machine search-result pages with a larger pull from individual job-posting permalinks) from Oct 2021&ndash;Sep 2022, before ChatGPT's Nov 2022 launch. 278 were scraped live in Jul 2026. Each posting was tagged against explicit AI terms (ai, chatgpt, ai tools, and similar) separately from a broader, fuzzier automation bucket (automation, automated, rpa), since that bucket kept catching pre-ChatGPT martech terms like "marketing automation." The explicit-AI shift (2% &rarr; 5%) is statistically significant (Fisher's exact test, p=0.0495). The broader automation bucket (9% &rarr; 10%) isn't (p=0.89), consistent with that bucket being diluted by pre-existing martech and RPA terminology.</p>
+    <div class="chart-card">
+      <div class="chart-title">Share of postings mentioning AI-adjacent terms</div>
+      <svg id="chart-bar" viewBox="0 0 640 280" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--series-after)"></i>Explicit AI terms (solid)</span>
+        <span><i class="dot dot-outline" style="border-color:var(--text-muted)"></i>AI or automation terms (outline, broader, fuzzier)</span>
+      </div>
+    </div>
+    <table class="term-table" id="term-table"></table>
+  </section>
+
+  <section>
+    <h2>The bigger picture: employment keeps rising</h2>
+    <p>Total economy-wide employment is too blunt a comparison for a scrape of specific job categories, so PSA's Labor Force Survey (pulled directly from PSA's own PXWeb statistical API) is narrowed here to the six PSIC industry groups closest to the sampled sectors: information and communication, professional/scientific/technical, financial and insurance, administrative and support, education, and human health. Together they cover about 91% of the current-side sample by job function, and their combined employment keeps climbing every year since the 2020 COVID dip, ChatGPT launch included.</p>
+    <div class="chart-card">
+      <div class="chart-title">PSA LFS: employment in the sampled sectors (millions)</div>
+      <svg id="chart-line" viewBox="0 0 640 280" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--series-after)"></i>Matched-sector employment, Philippines</span>
+      </div>
+      <div class="axis-note">Y-axis starts at 4M, not 0, to make the year-to-year change readable.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The evidence</h2>
+    <p>Every posting behind the 2% to 5% figure, with the matched term and surrounding text. Default view is explicit AI terms only, the statistically significant half of the finding. The automation bucket can be added to see the noisier, non-significant terms it contains. Click a row to see the matched text in context.</p>
+    <div class="evidence-controls">
+      <label class="toggle"><input type="checkbox" id="filter-automation"> Include automation bucket (not statistically significant)</label>
+      <span class="evidence-count" id="evidence-count"></span>
+    </div>
+    <div id="evidence-table"></div>
+  </section>
+
+  <section>
+    <h2 class="h2-minor">Bonus: how does a model's guess compare?</h2>
+    <p class="small">One real 2021 posting, rewritten using Claude Sonnet 5 in one shot as if written today, grounded in the phrasing of real 2026 AI-mentioning postings from this dataset rather than free-form guessing. Diffed against the original below. Not evidence for the statistic above, just a check on whether a grounded prediction matches what actually shows up in real postings.</p>
+
+    <div class="diff-card diff-card-minor">
+      <div id="diff-header"></div>
+      <div class="diff-legend">
+        <span><i class="swatch swatch-del"></i>removed from original</span>
+        <span><i class="swatch swatch-ins"></i>added by the LLM</span>
+      </div>
+      <div id="diff-body"></div>
+    </div>
+
+    <div class="ref-wrap" id="jd-reference"></div>
+
+    <p class="takeaway" id="jd-takeaway"></p>
+  </section>
+
+  <section>
+    <h2>References</h2>
+    <ul class="references">
+      <li>Kalibrr. Job board scraped for both archived and current postings. <a href="https://www.kalibrr.com">kalibrr.com</a></li>
+      <li>Internet Archive. Wayback Machine CDX Server API, used to find archived Kalibrr pages. <a href="https://web.archive.org">web.archive.org</a></li>
+      <li>Philippine Statistics Authority. Labor Force Survey, "Number of Employed Persons by Major Industry Group," accessed via the PXWeb statistical API. <a href="https://openstat.psa.gov.ph">openstat.psa.gov.ph</a></li>
+      <li>International Monetary Fund (2025). "Artificial Intelligence and the Philippine Labor Market: Mapping Occupational Exposure." Cited in TAF-AIR's own project brief. <a href="https://www.imf.org/en/publications/wp/issues/2025/02/21/artificial-intelligence-and-the-philippine-labor-market-mapping-occupational-exposure-and-562171">imf.org</a></li>
+    </ul>
+  </section>
+
+</div>
+
+<script src="data.js"></script>
+<script src="ai_hits.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
