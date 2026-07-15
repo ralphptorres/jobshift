@@ -1,0 +1,11 @@
+[project]
+name = "jobshift"
+version = "0.1.0"
+description = "Is AI language showing up in PH job ads yet? A pre/post-ChatGPT Kalibrr scrape, cross-checked against PSA employment data."
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.14.1",
+    "matplotlib>=3.11.0",
+    "requests>=2.34.2",
+    "scipy>=1.18.0",
+]
